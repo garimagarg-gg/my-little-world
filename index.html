@@ -116,6 +116,11 @@ main{padding:20px 18px 110px;max-width:760px;width:100%;margin:0 auto}
 .dots i.today{outline:2px solid var(--deep);outline-offset:1px}
 .bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:8px}
 .bar i{display:block;height:100%;background:var(--accent)}
+.auto{margin-bottom:14px}
+.auto.on{border-color:var(--accent)}
+.auto .bar i{transition:width .2s linear}
+.chk{display:flex;gap:10px;align-items:center;margin-bottom:12px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--accent);flex:none}
 /* sheet */
 .sheet-wrap{position:fixed;inset:0;background:rgba(20,12,10,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50}
 .sheet-wrap.hidden{display:none}
@@ -464,6 +469,7 @@ function malaCounter(){
    <div class="row" style="justify-content:center"><button class="btn sm" data-act="undo">− 1 bead</button><button class="btn sm" data-act="editCount">Change count</button><button class="btn sm" data-act="toggleText">${showText?'Hide':'Show'} mantra</button></div>
    <div class="meta">${dayLabel(malaDate)}: ${d.b} beads${malaDate!==today()?' · you’re adding to this day':''}</div>
   </div>
+  ${autoCard(m)}
   ${showText&&m.mantra?`<div class="mtext">${esc(m.mantra)}</div>`:''}
   ${c?`<h3 class="sec">Challenge</h3><div class="card"><div>${c.ok} of ${c.days} days done · ${m.goal.malas||1} mala${(m.goal.malas||1)>1?'s':''} a day · started ${fmt(m.goal.start)}</div><div class="dots">${c.list.map(x=>`<i class="${x.ok?'ok':''} ${x.d===today()?'today':''}" title="${fmt(x.d)}"></i>`).join('')}</div></div>`:''}`;
 }
@@ -473,6 +479,74 @@ function malaTap(n){
   m.last=Date.now();recount(m);save();render();
   if(d.m>before){const c=chal(m);celebrate(c&&c.list.find(x=>x.d===malaDate&&x.ok)&&d.m===(m.goal.malas||1)?'Challenge day complete 🙏':'Mala complete 🙏')}
   else if(n>0&&navigator.vibrate)try{navigator.vibrate(12)}catch(e){}
+  if(n>0&&AUTO&&AUTO.id===m.id)autoAfter(m,d.m>before);
+}
+
+/* ---- Auto counter ---- */
+let AUTO=null,actx=null; // AUTO = {id, state:'run'|'pause', next, left, done, why}
+const autoCfg=m=>Object.assign({sec:5,stop:0,pauseEach:false,tick:false,bell:true},m.auto||{});
+function fmtDur(s){s=Math.round(s);if(s<60)return s+' sec';const h=Math.floor(s/3600),mi=Math.floor(s%3600/60),se=s%60;return (h?h+' hr ':'')+(mi?mi+' min':'')+(!h&&se?' '+se+' sec':'')}
+function initAudio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
+function chime(big){
+  if(!actx)return;
+  try{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime,len=big?1.8:.18;
+    o.type='sine';o.frequency.value=big?528:900;
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(big?.35:.1,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+len+.05)}catch(e){}
+}
+function autoStart(){
+  const m=findM(malaSel);if(!m)return;const c=autoCfg(m);initAudio();
+  AUTO={id:m.id,state:'run',done:0,next:Date.now()+c.sec*1000};render();
+}
+function autoPause(why){if(!AUTO||AUTO.state!=='run')return;AUTO.state='pause';AUTO.left=Math.max(0,AUTO.next-Date.now());AUTO.why=why||'';render()}
+function autoResume(){if(!AUTO)return;const m=findM(AUTO.id);if(!m)return autoEnd();initAudio();AUTO.state='run';AUTO.why='';AUTO.next=Date.now()+(AUTO.left||autoCfg(m).sec*1000);render()}
+function autoEnd(){if(AUTO){AUTO=null;if(route()==='mala'&&malaSel)render()}}
+function autoAfter(m,malaDone){
+  const c=autoCfg(m);AUTO.next=Date.now()+c.sec*1000;
+  if(!malaDone){if(c.tick)chime(false);return}
+  if(c.bell)chime(true);
+  AUTO.done++;
+  if(c.stop&&AUTO.done>=c.stop){AUTO=null;render();setTimeout(()=>toast(c.stop+' mala'+(c.stop>1?'s':'')+' complete 🙏 Auto count finished'),1900);return}
+  if(c.pauseEach){AUTO.state='pause';AUTO.left=c.sec*1000;AUTO.why='Paused after the mala. Resume when you’re ready.';render()}
+}
+setInterval(()=>{
+  if(!AUTO||AUTO.state!=='run')return;
+  const m=findM(AUTO.id);if(!m||malaSel!==AUTO.id||route()!=='mala'){AUTO=null;return}
+  const c=autoCfg(m),now=Date.now();
+  if(now>=AUTO.next){malaTap(1);return}
+  const l=$('#autoLeft'),b=$('#autoBar');
+  if(l)l.textContent=Math.ceil((AUTO.next-now)/1000);
+  if(b)b.style.width=Math.min(100,100*(1-(AUTO.next-now)/(c.sec*1000)))+'%';
+},200);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&AUTO&&AUTO.state==='run')autoPause('Paused because the app went to the background.')});
+function autoCard(m){
+  const c=autoCfg(m),A=AUTO&&AUTO.id===m.id?AUTO:null,now=Date.now(),full=c.sec*1000;
+  const stopTxt=c.stop?` · stops after ${c.stop} mala${c.stop>1?'s':''}`:'';
+  let info,btns,bar='';
+  if(!A){
+    info=`One bead every ${c.sec} sec · about ${fmtDur(c.sec*m.per)} per mala${stopTxt}`;
+    btns=`<button class="btn sm" data-act="autoSet">Settings</button><button class="btn sm pri" data-act="autoStart">▶ Start</button>`;
+  }else{
+    const left=A.state==='run'?Math.max(0,A.next-now):A.left;
+    info=(A.state==='run'?`Counting · next bead in <span id="autoLeft">${Math.ceil(left/1000)}</span> sec`:(A.why||'Paused'))+(c.stop?` · ${A.done} of ${c.stop} malas`:A.done?` · ${A.done} mala${A.done>1?'s':''} this session`:'');
+    btns=(A.state==='run'?`<button class="btn sm" data-act="autoPause">❚❚ Pause</button>`:`<button class="btn sm pri" data-act="autoResume">▶ Resume</button>`)+`<button class="btn sm" data-act="autoStop">■ Stop</button>`;
+    bar=`<div class="bar"><i id="autoBar" style="width:${Math.min(100,100*(1-left/full))}%"></i></div>`;
+  }
+  return `<div class="card auto ${A?'on':''}"><div class="row" style="justify-content:space-between"><div style="flex:1;min-width:180px"><b>⏱️ Auto count</b><div class="meta">${info}</div></div><div class="row">${btns}</div></div>${bar}</div>`;
+}
+function autoSetSheet(){
+  const m=findM(malaSel);if(!m)return;const c=autoCfg(m);
+  openSheet(`<h2 style="margin-bottom:6px">Auto count</h2><p class="meta" style="margin:0 0 14px">${esc(m.name)} · ${m.per} beads per mala</p>
+  <div class="grid2" style="grid-template-columns:1fr 1fr;gap:0 12px">
+   <div class="field"><label for="a_sec">Seconds per bead</label><input id="a_sec" type="number" min="0.5" step="0.5" inputmode="decimal" value="${c.sec}"></div>
+   <div class="field"><label for="a_mpm">Or minutes per mala</label><input id="a_mpm" type="number" min="0.1" step="0.5" inputmode="decimal" value="${Math.round(c.sec*m.per/60*100)/100}"></div>
+  </div>
+  <div class="field"><label for="a_stop">Stop after this many malas (leave empty to keep going)</label><input id="a_stop" type="number" min="1" step="1" inputmode="numeric" value="${c.stop||''}" placeholder="e.g. 1"></div>
+  <label class="chk"><input type="checkbox" id="a_pause" ${c.pauseEach?'checked':''}>Pause after each mala</label>
+  <label class="chk"><input type="checkbox" id="a_bell" ${c.bell?'checked':''}>Bell when a mala is complete</label>
+  <label class="chk"><input type="checkbox" id="a_tick" ${c.tick?'checked':''}>Soft tick on every bead</label>
+  <div class="err" id="ferr"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="autoSave">Save</button></div>`);
 }
 async function keepAwake(on){try{if(on&&!wake&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');if(!on&&wake){wake.release();wake=null}}catch(e){}}
 function malaForm(m){
@@ -550,9 +624,10 @@ function render(){
   keepAwake(r==='mala'&&!!malaSel);
   if(r==='find'){const f=$('#findIn');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
 }
-window.addEventListener('hashchange',()=>{if(route()!=='mala')malaSel=null;joyPick=null;closeSheet();render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{if(route()!=='mala'){malaSel=null;AUTO=null}joyPick=null;closeSheet();render();window.scrollTo(0,0)});
 
 document.addEventListener('input',e=>{
+  if(e.target.id==='a_sec'||e.target.id==='a_mpm'){const m=findM(malaSel),v=+e.target.value;if(m&&v>0){if(e.target.id==='a_sec')$('#a_mpm').value=Math.round(v*m.per/60*100)/100;else $('#a_sec').value=Math.round(v*60/m.per*100)/100}}
   if(e.target.id==='findIn'){findQ=e.target.value;const pos=e.target.selectionStart;render();const f=$('#findIn');f.setSelectionRange(pos,pos)}
   if(e.target.dataset.q){tabState[e.target.dataset.q+'_q']=e.target.value;const k=e.target.dataset.q,pos=e.target.selectionStart;render();const f=document.querySelector(`[data-q="${k}"]`);if(f){f.focus();f.setSelectionRange(pos,pos)}}
 });
@@ -576,7 +651,7 @@ document.addEventListener('click',async e=>{
   const tp=e.target.closest('[data-theme-pick]');if(tp){DB.settings.theme=tp.dataset.themePick;save();applyTheme();render();return}
   const dn=e.target.closest('[data-dn]');if(dn&&!dn.disabled){const n=+dn.dataset.dn;if(route()==='todo')todoDate=addDays(todoDate,n);else{const nd=addDays(malaDate,n);if(nd<=today())malaDate=nd}render();return}
   const hit=e.target.closest('[data-hit]');if(hit){const k=hit.dataset.hit,id=hit.dataset.id;if(k==='mala'){malaSel=id;location.hash='mala'}else if(k==='todo'){const t=DB.items.todo.find(i=>i.id===id);todoDate=t.date;location.hash='todo'}else{location.hash=k;setTimeout(()=>formSheet(k,DB.items[k].find(i=>i.id===id)),30)}return}
-  const op=e.target.closest('[data-open]');if(op){malaSel=op.dataset.open;showText=false;render();window.scrollTo(0,0);return}
+  const op=e.target.closest('[data-open]');if(op){AUTO=null;malaSel=op.dataset.open;showText=false;render();window.scrollTo(0,0);return}
   const ed=e.target.closest('[data-edit]');if(ed&&!e.target.closest('[data-act]')){const k=ed.dataset.edit;formSheet(k,DB.items[k].find(i=>i.id===ed.dataset.id));return}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act,id=a.dataset.id;
   switch(act){
@@ -600,7 +675,17 @@ document.addEventListener('click',async e=>{
    case'todoToday':todoDate=today();render();break;
    case'pickDate':{const cur=route()==='todo'?todoDate:malaDate;openSheet(`<h2 style="margin-bottom:14px">Go to a date</h2>${fieldHTML({k:'jd',l:'Date',t:'date'},cur)}<div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="jumpDate">Go</button></div>`);break}
    case'jumpDate':{const v=$('#f_jd').value;if(v){if(route()==='todo')todoDate=v;else malaDate=v>today()?today():v}closeSheet();render();break}
-   case'malaBack':malaSel=null;render();break;
+   case'malaBack':AUTO=null;malaSel=null;render();break;
+   case'autoStart':autoStart();break;
+   case'autoPause':autoPause();break;
+   case'autoResume':autoResume();break;
+   case'autoStop':autoEnd();toast('Auto count stopped');break;
+   case'autoSet':autoSetSheet();break;
+   case'autoSave':{const m=findM(malaSel),sec=+$('#a_sec').value,stop=+$('#a_stop').value||0;
+     if(!(sec>=0.5)){$('#ferr').textContent='Set at least half a second per bead.';break}
+     m.auto={sec:Math.round(sec*100)/100,stop:Math.max(0,Math.floor(stop)),pauseEach:$('#a_pause').checked,bell:$('#a_bell').checked,tick:$('#a_tick').checked};
+     if(AUTO&&AUTO.id===m.id&&AUTO.state==='run')AUTO.next=Math.min(AUTO.next,Date.now()+m.auto.sec*1000);
+     save();closeSheet();render();toast('Auto count saved');break}
    case'tap':malaTap(1);break;
    case'undo':malaTap(-1);break;
    case'toggleText':showText=!showText;render();break;
@@ -613,7 +698,7 @@ document.addEventListener('click',async e=>{
      if(id){const m=findM(id);Object.assign(m,{name:v.name,mantra:v.mantra,intention:v.intention,per,goal});Object.values(m.days||{}).forEach(d=>d.m=Math.floor(d.b/per));recount(m)}
      else{const m={id:uid(),name:v.name,mantra:v.mantra,intention:v.intention,per,goal,days:{},sessions:[],created:Date.now(),total:0,malas:0};DB.mala.malas.push(m);malaSel=m.id}
      save();closeSheet();render();toast('Saved');break}
-   case'delMala':if(confirm('Delete this mantra and all its counts?')){DB.mala.malas=DB.mala.malas.filter(m=>m.id!==malaSel);malaSel=null;save();closeSheet();render()}break;
+   case'delMala':if(confirm('Delete this mantra and all its counts?')){DB.mala.malas=DB.mala.malas.filter(m=>m.id!==malaSel);AUTO=null;malaSel=null;save();closeSheet();render()}break;
    case'newLetter':openSheet(`<h2 style="margin-bottom:14px">Dear future me…</h2>${fieldHTML({k:'lt',l:'Title',t:'text',ph:'For New Year’s 2027'})}${fieldHTML({k:'lb',l:'Your letter',t:'textarea'})}${fieldHTML({k:'lo',l:'Open on',t:'date'},addDays(today(),30))}<p class="meta" style="margin-top:-4px">You can read it anytime, but once sealed it can’t be changed.</p><div class="err" id="ferr"></div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="sealLetter">Seal it 💌</button></div>`);$('#f_lb').style.minHeight='180px';break;
    case'sealLetter':{const t=$('#f_lt').value.trim()||'A letter to me',b=$('#f_lb').value.trim(),o=$('#f_lo').value;if(!b){$('#ferr').textContent='Write your letter first.';break}if(!o||o<=today()){$('#ferr').textContent='Pick a date after today.';break}DB.items.letters.push({id:uid(),created:Date.now(),title:t,body:b,openOn:o,written:today(),opened:false});save();closeSheet();render();celebrate('Sealed until '+fmt(o));break}
    case'openLetter':{const l=DB.items.letters.find(i=>i.id===id);const ready=l.openOn<=today();const first=ready&&!l.opened;if(ready){l.opened=true;save()}openSheet(`<div class="meta">Written ${fmt(l.written)}</div><h2 style="margin:6px 0 14px">${esc(l.title)}</h2><div class="letter">${esc(l.body)}</div><div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn pri" data-act="close">Close</button></div>`);if(first)celebrate();render();break}
