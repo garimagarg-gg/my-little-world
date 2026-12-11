@@ -121,6 +121,14 @@ main{padding:20px 18px 110px;max-width:760px;width:100%;margin:0 auto}
 .auto .bar i{transition:width .2s linear}
 .chk{display:flex;gap:10px;align-items:center;margin-bottom:12px;cursor:pointer}
 .chk input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+/* food */
+.macros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.meal h3{margin-bottom:0}
+.ent{display:flex;gap:12px;align-items:center;padding:10px 0 2px;margin-top:10px;border-top:1px solid var(--line);cursor:pointer}
+.kc{font-family:var(--head);font-size:calc(1.1rem*var(--head-scale));color:var(--deep);white-space:nowrap;text-align:right}
+.frow{display:flex;gap:10px;align-items:center;padding:10px 14px}
+.nrow{display:flex;justify-content:space-between;padding:3px 0}
+.nrow b{font-weight:600}
 /* sheet */
 .sheet-wrap{position:fixed;inset:0;background:rgba(20,12,10,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50}
 .sheet-wrap.hidden{display:none}
@@ -188,7 +196,7 @@ const firebaseConfig = {
 const KEY='myLittleWorld_v1';
 function loadDB(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
 let saveT=null,USER=null,COL=null,LAST={};
-const ITEM_KEYS=['todo','wins','dates','ideas','wishlist','bucket','media','places','recipes','quotes','letters'];
+const ITEM_KEYS=['todo','wins','dates','ideas','wishlist','bucket','media','places','recipes','quotes','letters','food','myfoods','weight'];
 function parts(db){const p={settings:db.settings,mala:db.mala};ITEM_KEYS.forEach(k=>p[k]=db.items[k]);return p}
 function applyPart(k,v){if(k==='settings')DB.settings=v;else if(k==='mala')DB.mala=v;else if(ITEM_KEYS.includes(k))DB.items[k]=v}
 function normalize(){DB.settings=DB.settings||{theme:'diya',mode:'auto',custom:[]};DB.settings.custom=DB.settings.custom||[];DB.items=DB.items||{};ITEM_KEYS.forEach(k=>DB.items[k]=DB.items[k]||[]);DB.mala=DB.mala||{malas:[]};DB.mala.malas=DB.mala.malas||[]}
@@ -225,7 +233,7 @@ function seed(){
       todo:[],
       wins:[{id:uid(),created:Date.now(),kind:'Win',title:'The work mistake didn’t blow up',hoped:'I messed something up at work and was so worried it would turn into a big problem.',did:'I prayed with my whole heart and did what I could to fix it.',outcome:'It got solved quietly and nothing blew up in my face.',thanks:'Thank you, God. I felt so held.',date:addDays(t,-7)}],
       dates:[],ideas:ideas.map(x=>({id:uid(),created:Date.now(),title:x,notes:''})),
-      wishlist:[],bucket:[],media:[],places:[],recipes:[],quotes:[],letters:[]
+      wishlist:[],bucket:[],media:[],places:[],recipes:[],quotes:[],letters:[],food:[],myfoods:[],weight:[]
     },
     mala:{malas:(MALA_SEED.malas||[])}
   };
@@ -294,10 +302,10 @@ function celebrate(msg){
 }
 
 /* ============ Navigation ============ */
-const NAV=[['home','🏠','Home'],['todo','✅','To-do'],['mala','📿','Mala & Mantra'],['wins','🫙','Win jar'],['dates','💐','Solo dates'],['wishlist','🛍️','Wishlist'],['bucket','🌍','Bucket list'],['media','📚','Books & shows'],['places','📍','Places'],['recipes','🍲','Recipes'],['quotes','💬','Quotes'],['letters','💌','Letters to future me'],['review','🎞️','Year in review'],['find','🔍','Search'],['prefs','🎨','Themes & backup']];
+const NAV=[['home','🏠','Home'],['todo','✅','To-do'],['mala','📿','Mala & Mantra'],['food','🥗','Food & macros'],['weight','⚖️','Weight'],['wins','🫙','Win jar'],['dates','💐','Solo dates'],['wishlist','🛍️','Wishlist'],['bucket','🌍','Bucket list'],['media','📚','Books & shows'],['places','📍','Places'],['recipes','🍲','Recipes'],['quotes','💬','Quotes'],['letters','💌','Letters to future me'],['review','🎞️','Year in review'],['find','🔍','Search'],['prefs','🎨','Themes & backup']];
 function route(){const h=(location.hash||'#home').slice(1);return h||'home'}
 function drawNav(){
-  const r=route();const act=r==='ideas'?'dates':r;
+  const r=route();const act=r==='ideas'?'dates':r==='foodlist'?'food':r;
   $('#sidenav').innerHTML=NAV.map(([k,e,l])=>`<a href="#${k}" class="${act===k?'on':''}"><span class="em">${e}</span>${l}</a>`).join('');
   const tabs=[['home','🏠','Home'],['todo','✅','To-do'],['mala','📿','Mala'],['wins','🫙','Wins'],['more','✨','More']];
   const inTabs=tabs.some(t=>t[0]===act);
@@ -419,6 +427,8 @@ function homeView(){
   <div class="joy">${joyPick?`<div class="lab">✨ Little joy · ${esc(joyPick.lab.toLowerCase())}</div><div class="txt">${esc(joyPick.txt)}</div>${joyPick.sub?`<div class="meta" style="white-space:pre-line">${esc(joyPick.sub).slice(0,160)}</div>`:''}<div class="row" style="margin-top:12px"><button class="btn sm" data-act="joy">Show me another</button><a class="btn sm ghost" href="#${joyPick.go}">Open</a></div>`:`<div class="lab">✨ Little joys</div><div class="txt">Your wins, solo dates and quotes will show up here to make you smile.</div>`}</div>
   <div class="grid2">
    <a href="#mala" class="card tile" style="text-decoration:none;color:inherit"><h3>📿 Mala & Mantra</h3><div class="stat">${streak()} day streak</div><div class="meta">${malasToday} malas · ${beadsToday} beads today</div></a>
+   ${homeFoodTile()}
+   ${homeWeightTile()}
    <a href="#todo" class="card tile" style="text-decoration:none;color:inherit"><h3>✅ Today’s to-do</h3>${td.length?`<div class="stat">${left.length?left.length+' left':'All done'}</div><div class="meta">${left.slice(0,3).map(x=>esc(x.title)).join(', ')||'You finished everything today 🌸'}</div>`:`<div class="meta">Nothing planned yet. Add a few things for today.</div>`}</a>
    ${idea?`<a href="#ideas" class="card tile" style="text-decoration:none;color:inherit"><h3>💐 Solo date idea</h3><div style="font-family:var(--head);font-size:calc(1.15rem*var(--head-scale))">${esc(idea.title)}</div></a>`:''}
    ${dream?`<a href="#bucket" class="card tile" style="text-decoration:none;color:inherit"><h3>🌍 A dream to keep in mind</h3><div style="font-family:var(--head);font-size:calc(1.15rem*var(--head-scale))">${esc(dream.title)}</div></a>`:''}
@@ -616,10 +626,466 @@ function themeForm(c){
   <div class="row" style="justify-content:space-between"><div>${c.id?`<button class="btn ghost danger" data-act="delTheme" data-id="${c.id}">Delete</button>`:''}</div><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="saveTheme" data-id="${c.id||''}">Save and use</button></div></div>`);
 }
 
+/* ============ Food & macros ============ */
+const NUT=[['kcal','Calories','kcal'],['p','Protein','g'],['c','Carbs','g'],['f','Fat','g'],['fb','Fibre','g'],['fe','Iron','mg'],['ca','Calcium','mg']];
+const NK=NUT.map(x=>x[0]);
+const MEALS=['Breakfast','Lunch','Snacks','Dinner'];
+const GOAL_DEF={kcal:1800,p:50,c:225,f:60,fb:30,fe:29,ca:1000};
+const FOOD_RAW=`Breads
+Roti / phulka (no ghee)|1 medium|104|3.5|21|0.6|3.2|1.3|14
+Roti with ghee|1 medium|140|3.5|21|5|3.2|1.3|14
+Plain paratha|1 (60 g)|210|4.5|28|9|3.5|1.5|18
+Aloo paratha|1 (110 g)|290|6|40|12|4|1.8|25
+Gobi paratha|1 (110 g)|260|6|34|11|4.5|1.8|35
+Paneer paratha|1 (110 g)|320|11|34|15|3.5|1.6|150
+Methi thepla|1 (45 g)|140|3.5|18|6|2.8|1.6|40
+Puri|1 (25 g)|100|1.8|11|5.5|1|0.6|6
+Bhatura|1 (80 g)|300|6|40|13|1.5|1.2|20
+Naan|1 (90 g)|260|8|45|5|2|2.5|60
+Butter naan|1 (95 g)|300|8|45|9|2|2.5|60
+Tandoori roti|1 (50 g)|150|5|30|1|3.5|1.6|15
+Missi roti|1 (50 g)|160|6|25|4|4|2|25
+Bajra roti|1 medium|150|4.5|27|2.5|4.5|2.6|17
+Jowar roti|1 medium|140|4|29|1|3.8|1.6|11
+Ragi roti|1 medium|135|3|29|0.6|4.5|1.6|140
+Makki roti|1 medium|190|4.5|33|4|4|1.2|5
+Whole wheat bread|1 slice (30 g)|75|3|13|1|2|0.8|30
+White bread|1 slice (25 g)|67|2|12.5|0.8|0.6|0.7|35
+Pav|1 (40 g)|110|3.5|20|1.5|0.8|1|25
+Rice & grains
+Steamed white rice|1 katori (150 g)|195|4|43|0.4|0.6|0.3|15
+Brown rice|1 katori (150 g)|170|4|36|1.4|2.7|0.6|15
+Jeera rice|1 katori (150 g)|230|4|43|5|0.8|0.5|18
+Veg pulao|1 katori (180 g)|250|5|40|8|2.5|1|30
+Veg biryani|1 plate (250 g)|380|8|58|13|4|1.8|60
+Moong dal khichdi|1 katori (200 g)|230|8|38|5|3|1.5|30
+Curd rice|1 katori (200 g)|230|6|34|7|0.8|0.4|130
+Lemon rice|1 katori (180 g)|260|4.5|42|8|1.5|0.8|20
+Veg fried rice|1 plate (250 g)|350|7|55|11|3|1.5|35
+Rajma chawal|1 plate|450|15|75|9|10|4|90
+Dal chawal|1 plate|380|13|66|6|6|2.8|45
+Quinoa (cooked)|1 cup (185 g)|220|8|39|3.5|5|2.8|30
+Dals & curries
+Toor / arhar dal|1 katori (150 g)|150|8|22|4|4|1.5|35
+Moong dal (yellow)|1 katori (150 g)|140|8.5|20|3.5|3.5|1.6|30
+Masoor dal|1 katori (150 g)|150|9|22|3.5|4|2.1|30
+Chana dal|1 katori (150 g)|180|9.5|25|5|6|2|45
+Dal tadka|1 katori (150 g)|170|8.5|22|6|4|1.6|35
+Dal makhani|1 katori (150 g)|280|10|26|15|7|2.5|80
+Rajma curry|1 katori (150 g)|210|10|28|6|8|2.8|70
+Chole / chana masala|1 katori (150 g)|240|10|32|8|9|3|80
+Kala chana curry|1 katori (150 g)|220|10|30|6|9|3.2|70
+Lobia curry|1 katori (150 g)|190|10|27|4.5|6.5|2.8|60
+Kadhi pakora|1 katori (150 g)|200|6|15|13|1.5|0.8|140
+Sambar|1 katori (150 g)|120|5|17|3.5|4.5|1.5|45
+Rasam|1 katori (150 g)|60|2|9|2|1.5|0.7|20
+Paneer butter masala|1 katori (150 g)|380|14|15|30|2.5|1.2|320
+Palak paneer|1 katori (150 g)|280|14|10|20|4|3|350
+Matar paneer|1 katori (150 g)|290|13|15|20|4.5|1.8|280
+Kadai paneer|1 katori (150 g)|320|15|12|24|3|1.5|320
+Shahi paneer|1 katori (150 g)|400|13|14|33|2|1|300
+Malai kofta|2 kofta with gravy|420|10|25|32|3|1.5|180
+Soya chunk curry|1 katori (150 g)|210|18|14|8|6|3.5|120
+Mix veg curry|1 katori (150 g)|150|4|16|8|4.5|1.3|50
+Dum aloo|1 katori (150 g)|220|3.5|26|12|3.5|1|25
+Sabzi
+Aloo matar|1 katori (150 g)|180|5|24|7|5|1.5|30
+Aloo gobi|1 katori (150 g)|160|4|18|8|4.5|1|35
+Jeera aloo|1 katori (150 g)|200|3|28|9|3|0.9|15
+Bhindi masala|1 katori (100 g)|140|2.5|10|10|4|0.7|80
+Baingan bharta|1 katori (150 g)|130|3|14|7|6|1|30
+Palak / saag sabzi|1 katori (150 g)|120|4|8|8|4.5|3|150
+Sarson ka saag|1 katori (150 g)|160|5|10|11|5|2.5|200
+Methi aloo|1 katori (150 g)|160|4|20|7|4|2.5|60
+Cabbage sabzi|1 katori (150 g)|110|2.5|10|7|3.5|0.6|50
+Lauki sabzi|1 katori (150 g)|90|1.5|9|5|2.5|0.5|30
+Gajar matar|1 katori (150 g)|130|4|16|6|5|1.2|40
+Beans poriyal|1 katori (150 g)|110|3|9|7|4|1|45
+Avial|1 katori (150 g)|170|3|12|12|4|1|40
+Paneer bhurji|1 katori (100 g)|300|16|6|24|1|0.7|380
+Tofu bhurji|1 katori (100 g)|180|14|6|11|2|2.5|250
+Pav bhaji|1 plate (2 pav)|480|11|62|20|8|3|90
+South Indian
+Idli|1 (40 g)|58|2|12|0.2|0.6|0.3|5
+Plain dosa|1|170|4|28|5|1|0.8|15
+Masala dosa|1|350|7|50|13|4|1.5|35
+Rava dosa|1|220|4|30|9|1|0.8|15
+Uttapam|1|220|6|34|6|2.5|1|30
+Pesarattu|1|160|8|24|4|4|1.8|30
+Medu vada|1 (40 g)|140|4.5|12|8|2.5|1|20
+Ven pongal|1 katori (150 g)|270|7|38|10|2|1|25
+Appam|1|120|2|24|1.5|0.8|0.3|8
+Coconut chutney|2 tbsp (30 g)|70|1|3|6.5|1.8|0.4|6
+Peanut chutney|2 tbsp (30 g)|90|3.5|3|7.5|1.2|0.5|15
+Breakfast
+Poha|1 plate (150 g)|250|4.5|40|8|2|2.2|15
+Upma|1 plate (180 g)|250|6|36|9|2.5|1.2|25
+Vermicelli upma|1 katori (150 g)|230|5|38|7|2|0.8|20
+Sabudana khichdi|1 katori (150 g)|330|4|52|12|1.5|1|30
+Besan chilla|1|160|7|16|7|3|1.6|25
+Moong dal chilla|1|140|8|17|4|3|1.6|25
+Oats porridge with milk|1 bowl|280|13|38|8|4|2|270
+Muesli with milk|1 bowl|300|10|48|7|4|3|260
+Cornflakes with milk|1 bowl|250|9|45|4|1|2.5|250
+Peanut butter toast|1 slice + 1 tbsp|170|7|15|10|3|0.9|35
+Veg sandwich|1 (2 slices)|250|7|35|9|4|1.8|80
+Grilled cheese sandwich|1 (2 slices)|340|13|32|18|3|1.6|280
+Snacks & street food
+Samosa|1 (70 g)|260|4|28|15|2.5|1.2|20
+Kachori|1|220|5|22|13|2.5|1.4|20
+Dhokla|2 pieces (80 g)|130|5.5|18|4|1.5|1.2|25
+Khandvi|4 pieces|150|6|14|8|1.5|1.2|40
+Onion pakora|4 pieces (60 g)|200|4.5|18|12|2|1.2|30
+Paneer tikka|6 pieces (150 g)|320|22|8|22|2|1|450
+Aloo tikki|1|150|2|20|7|2|0.6|12
+Pani puri|6 pieces|180|3.5|30|6|3|1.2|25
+Bhel puri|1 plate (100 g)|250|6|40|8|4|2.5|30
+Sev puri|6 pieces|300|6|35|15|3|1.5|30
+Dahi puri|6 pieces|280|7|38|11|3|1.3|100
+Vada pav|1|300|6|42|12|3|1.5|40
+Sprouts chaat|1 bowl (100 g)|120|8|18|1.5|5|2|35
+Roasted chana|1 handful (30 g)|110|6|17|1.8|5|1.5|18
+Roasted makhana|1 cup (15 g)|55|1.5|11|0.2|1|0.2|9
+Namkeen mixture|1 handful (30 g)|160|4|14|10|2|1|15
+Banana chips|1 handful (30 g)|160|0.7|17|10|2|0.4|5
+Plain popcorn|2 cups (16 g)|60|2|12|0.7|2.3|0.5|1
+Marie biscuits|4 (25 g)|110|2|19|3|0.5|0.8|15
+Instant noodles|1 pack (70 g)|310|7|44|12|2|1.5|25
+Veg momos (steamed)|6 pieces|250|7|40|6|3|1.2|30
+Spring roll|2 pieces|260|4|28|14|2|1|20
+French fries|1 medium (110 g)|320|4|42|15|4|0.9|15
+Global
+Pasta in red sauce|1 plate (250 g)|380|11|62|10|5|2.5|60
+Pasta in white sauce|1 plate (250 g)|450|14|55|19|3|1.8|250
+Veg pizza|1 slice (medium)|230|9|28|9|2|1.5|150
+Margherita pizza|1 slice (medium)|220|9|27|8|1.5|1.4|170
+Veg burger|1|380|9|46|17|4|2.5|90
+Paneer kathi roll|1|380|15|40|18|4|2|250
+Veg hakka noodles|1 plate (250 g)|350|7|52|12|3|1.5|30
+Veg manchurian (dry)|6 pieces|280|5|28|16|3|1|30
+Hummus|2 tbsp (30 g)|75|2.5|4.5|5|2|0.7|12
+Tofu (firm)|100 g|145|15|3|8.5|2|2.7|350
+Green salad|1 bowl (100 g)|30|1.2|6|0.2|2|0.5|25
+Boiled sweet corn|1 cup (100 g)|95|3.3|19|1.4|2.4|0.5|3
+Dairy & drinks
+Toned milk|1 glass (200 ml)|116|6.6|9.6|6|0|0.1|240
+Double toned milk|1 glass (200 ml)|90|6.4|9.6|3|0|0.1|240
+Full cream milk|1 glass (200 ml)|170|6.6|9.6|12|0|0.1|240
+Curd / dahi|1 katori (150 g)|90|5|7|5|0|0.2|180
+Greek yogurt (plain)|100 g|95|9|4|5|0|0.1|110
+Paneer|100 g|265|18|1.2|21|0|0.2|480
+Paneer (low fat)|100 g|170|20|4|8|0|0.2|450
+Cheese slice|1 (20 g)|62|4|1|5|0|0.1|120
+Raita|1 katori (100 g)|70|3.5|5|4|0.6|0.2|110
+Buttermilk / chaas|1 glass (250 ml)|40|2|3|1.5|0|0.1|80
+Sweet lassi|1 glass (250 ml)|230|7|34|7|0|0.2|230
+Salted lassi|1 glass (250 ml)|120|7|9|6|0|0.2|230
+Masala chai (milk + sugar)|1 cup (150 ml)|80|2.5|11|3|0|0.2|90
+Coffee (milk + sugar)|1 cup (150 ml)|90|3|12|3.5|0|0.1|110
+Black coffee|1 cup|2|0.3|0|0|0|0.1|5
+Green tea|1 cup|2|0|0|0|0|0.1|0
+Haldi doodh|1 glass (200 ml)|145|6.5|15|6|0.3|0.6|240
+Banana shake|1 glass (300 ml)|250|8|42|6|2.5|0.4|260
+Mango shake|1 glass (300 ml)|280|7|48|7|2|0.4|240
+Cold coffee|1 glass (300 ml)|220|7|32|7|0|0.2|240
+Coconut water|1 glass (250 ml)|45|1.7|9|0.5|2.6|0.7|60
+Orange juice (fresh)|1 glass (250 ml)|112|1.7|26|0.5|0.5|0.5|27
+Sugarcane juice|1 glass (250 ml)|180|0.3|45|0|0|0.5|20
+Nimbu pani (with sugar)|1 glass|60|0|15|0|0|0|5
+Cola|1 can (330 ml)|140|0|35|0|0|0|10
+Whey protein|1 scoop (30 g)|120|24|3|1.5|0|0.5|120
+Fruits
+Banana|1 medium|105|1.3|27|0.4|3|0.3|6
+Apple|1 medium|95|0.5|25|0.3|4.4|0.2|11
+Orange|1 medium|62|1.2|15|0.2|3|0.1|52
+Papaya|1 cup (145 g)|62|0.7|16|0.4|2.5|0.4|29
+Mango|1 cup (165 g)|100|1.4|25|0.6|2.6|0.3|18
+Guava|1 (100 g)|68|2.6|14|1|5.4|0.3|18
+Pomegranate|½ cup seeds (87 g)|72|1.5|16|1|3.5|0.3|9
+Watermelon|1 cup (150 g)|46|0.9|11.5|0.2|0.6|0.4|10
+Grapes|1 cup (150 g)|104|1.1|27|0.2|1.4|0.5|15
+Chikoo|1 (100 g)|83|0.4|20|1.1|5.3|0.8|21
+Pear|1 medium|100|0.6|27|0.2|5.5|0.3|16
+Pineapple|1 cup (165 g)|82|0.9|22|0.2|2.3|0.5|21
+Strawberries|1 cup (150 g)|48|1|11.5|0.5|3|0.6|24
+Kiwi|1 (75 g)|46|0.9|11|0.4|2.3|0.2|26
+Amla|1 (50 g)|22|0.4|5|0.1|1.7|0.2|12
+Dates|3 (24 g)|70|0.6|18|0.1|1.9|0.4|9
+Raisins|2 tbsp (20 g)|60|0.6|16|0.1|0.8|0.4|10
+Nuts & seeds
+Almonds|10 (12 g)|70|2.5|2.6|6|1.5|0.5|32
+Walnuts|5 halves (10 g)|65|1.5|1.4|6.5|0.7|0.3|10
+Cashews|10 (15 g)|85|2.7|4.5|6.6|0.5|1|6
+Pistachios|15 (12 g)|68|2.4|3.3|5.4|1.3|0.5|13
+Roasted peanuts|1 handful (30 g)|170|7.5|5|14|2.5|1|25
+Peanut butter|1 tbsp (16 g)|95|3.5|3.5|8|1|0.3|7
+Chia seeds|1 tbsp (10 g)|49|1.7|4.2|3.1|3.4|0.8|63
+Flaxseeds|1 tbsp (10 g)|53|1.8|2.9|4.2|2.7|0.6|26
+Pumpkin seeds|1 tbsp (10 g)|56|3|1.1|4.9|0.6|0.9|5
+Sunflower seeds|1 tbsp (10 g)|58|2|2|5|0.9|0.5|8
+Sesame / til|1 tbsp (9 g)|52|1.6|2.1|4.5|1.1|1.3|88
+Sweets
+Gulab jamun|1 (40 g)|150|2|22|6|0.3|0.3|40
+Rasgulla|1 (40 g)|110|2|22|1.5|0|0.1|40
+Jalebi|2 pieces (50 g)|200|1.5|30|8|0.3|0.4|6
+Rice kheer|1 katori (150 g)|230|6|32|8|0.5|0.3|190
+Gajar halwa|1 katori (100 g)|270|5|32|14|2|0.6|120
+Suji halwa|1 katori (100 g)|300|3.5|40|14|0.8|0.6|15
+Besan ladoo|1 (35 g)|170|3.5|18|9.5|1.3|0.8|10
+Kaju katli|1 piece (15 g)|70|1.3|8.5|3.5|0.3|0.4|5
+Rasmalai|1 piece with milk|180|6|22|8|0|0.2|150
+Milk barfi|1 piece (25 g)|110|2.5|13|5.5|0|0.1|70
+Shrikhand|1 katori (100 g)|260|7|40|8|0|0.2|120
+Peanut chikki|1 piece (25 g)|125|4|15|6.5|1.2|0.6|15
+Dark chocolate|2 squares (20 g)|115|1.5|9|8|2|2.3|15
+Vanilla ice cream|1 scoop (65 g)|135|2.3|15|7|0.5|0.1|85
+Basics & sides
+Boiled chickpeas|1 katori (100 g)|164|8.9|27|2.6|7.6|2.9|49
+Boiled rajma|1 katori (100 g)|127|8.7|23|0.5|6.4|2.9|35
+Boiled whole moong|1 katori (100 g)|105|7|19|0.4|7.6|1.4|27
+Moong sprouts (raw)|1 cup (100 g)|30|3|6|0.2|1.8|0.9|13
+Soya chunks (dry)|25 g|85|13|8|0.2|3|3|90
+Boiled potato|1 medium (150 g)|115|2.5|26|0.1|2.5|0.8|10
+Boiled sweet potato|1 medium (130 g)|115|2|27|0.1|4|0.8|40
+Roasted papad|1 (12 g)|40|3|7|0.3|1.5|1|10
+Pickle|1 tsp|30|0|1|3|0.5|0.2|5
+Ghee|1 tsp (5 g)|45|0|0|5|0|0|0
+Butter|1 tsp (5 g)|36|0|0|4|0|0|1
+Cooking oil|1 tsp (5 ml)|45|0|0|5|0|0|0
+Sugar|1 tsp (5 g)|20|0|5|0|0|0|0
+Jaggery|1 tsp (7 g)|27|0|6.8|0|0|0.2|6
+Honey|1 tsp (7 g)|21|0|5.8|0|0|0|0`;
+const FOOD_CATS=[],FOODS=[];
+(function(){let cat='';FOOD_RAW.split('\n').forEach(l=>{l=l.trim();if(!l)return;const p=l.split('|');if(p.length<9){cat=l;FOOD_CATS.push(l);return}
+  const n={};NK.forEach((k,i)=>n[k]=+p[2+i]);FOODS.push({id:'f_'+p[0].toLowerCase().replace(/[^a-z0-9]+/g,'_'),name:p[0],serv:p[1],cat,n})})})();
+const BASE_IDS=new Set(FOODS.map(f=>f.id));
+function allFoods(){const ov=new Map(DB.items.myfoods.filter(x=>BASE_IDS.has(x.id)).map(x=>[x.id,x]));
+  const mine=DB.items.myfoods.filter(x=>!BASE_IDS.has(x.id)).map(f=>({...f,cat:f.cat||'My foods',mine:1}));
+  return [...mine,...FOODS.map(f=>ov.has(f.id)?{...f,...ov.get(f.id),cat:ov.get(f.id).cat||f.cat,edited:1}:f)]}
+const FOOD_CAT_OPTS=()=>['My foods',...FOOD_CATS];
+let FCTX='picker',FL={q:'',cat:'All'};
+const findFood=id=>allFoods().find(f=>f.id===id);
+const goals=()=>Object.assign({},GOAL_DEF,DB.settings.foodGoals||{});
+const r1=(v,k)=>k==='kcal'?Math.round(v):(v>=10?Math.round(v):Math.round(v*10)/10);
+const qTxt=q=>(q===0.5?'½':q===0.25?'¼':q===1.5?'1½':String(+q.toFixed(2)));
+function foodTotals(date,meal){const t={};NK.forEach(k=>t[k]=0);DB.items.food.forEach(e=>{if(e.date===date&&(!meal||e.meal===meal))NK.forEach(k=>t[k]+=(e.n[k]||0)*e.q)});return t}
+let foodDate=today(),PICK={meal:'Breakfast',q:'',cat:''},QTY=null;
+
+function foodView(){
+  const t=foodTotals(foodDate),g=goals(),left=g.kcal-t.kcal,pc=Math.min(100,t.kcal/g.kcal*100);
+  const mac=NUT.slice(1).map(([k,l,u])=>`<div class="card"><div class="row" style="justify-content:space-between"><b style="font-weight:600">${l}</b><span class="meta">${Math.round(t[k]/g[k]*100)}%</span></div><div class="meta">${r1(t[k],k)} of ${g[k]} ${u}</div><div class="bar"><i style="width:${Math.min(100,t[k]/g[k]*100)}%"></i></div></div>`).join('');
+  const yd=addDays(foodDate,-1);
+  const meals=MEALS.map(m=>{
+    const es=DB.items.food.filter(e=>e.date===foodDate&&e.meal===m).sort((a,b)=>a.created-b.created),mt=foodTotals(foodDate,m);
+    const canRepeat=!es.length&&DB.items.food.some(e=>e.date===yd&&e.meal===m);
+    return `<div class="card meal"><div class="row" style="justify-content:space-between"><div><h3>${m}</h3><div class="meta">${es.length?`${r1(mt.kcal,'kcal')} kcal · protein ${r1(mt.p,'p')} g`:'Nothing added yet'}</div></div><div class="row">${canRepeat?`<button class="btn sm ghost" data-act="foodRepeat" data-meal="${m}">Same as yesterday</button>`:''}<button class="btn sm pri" data-act="foodAdd" data-meal="${m}">+ Add</button></div></div>
+    ${es.map(e=>`<div class="ent" data-fent="${e.id}"><div style="flex:1;min-width:0"><div>${esc(e.name)}</div><div class="meta">${qTxt(e.q)} × ${esc(e.serv)} · P ${r1(e.n.p*e.q,'p')} g · fibre ${r1(e.n.fb*e.q,'fb')} g · iron ${r1(e.n.fe*e.q,'fe')} mg</div></div><div class="kc">${r1(e.n.kcal*e.q,'kcal')}</div></div>`).join('')}</div>`}).join('');
+  return `<div class="top"><div><h1>🥗 Food & macros</h1><p class="sub">What I ate, and what it gave me.</p></div><div class="row">${foodDate!==today()?`<button class="btn sm" data-act="foodToday">Back to today</button>`:''}<button class="btn sm" data-go="foodlist">📖 Food list</button><button class="btn sm" data-act="foodGoals">Daily goals</button></div></div>
+  ${dateNav(foodDate,'food',true)}
+  <div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="meta">Calories</div><div class="stat">${r1(t.kcal,'kcal')} <span class="meta" style="font-family:var(--body);font-size:15px">of ${g.kcal} kcal</span></div></div><div class="meta">${left>=0?Math.round(left)+' kcal left':Math.round(-left)+' kcal over goal'}</div></div><div class="bar" style="height:10px"><i style="width:${pc}%;${left<0?'background:var(--deep)':''}"></i></div></div>
+  <div class="macros">${mac}</div>
+  <div class="list" style="margin-top:16px">${meals}</div>
+  <p class="meta" style="margin-top:14px">Values are estimates for a typical home-style serving. Your own recipe may differ, so add or change it in your <a href="#foodlist">food list</a> for exact numbers.</p>`;
+}
+function homeFoodTile(){
+  const t=foodTotals(today()),g=goals();
+  return `<a href="#food" class="card tile" style="text-decoration:none;color:inherit"><h3>🥗 Food today</h3>${t.kcal?`<div class="stat">${r1(t.kcal,'kcal')} kcal</div><div class="meta">Protein ${r1(t.p,'p')} g · fibre ${r1(t.fb,'fb')} g · iron ${r1(t.fe,'fe')} of ${g.fe} mg</div>`:`<div class="meta">Nothing logged yet today. Add your breakfast.</div>`}</a>`;
+}
+
+/* picker */
+function recentFoods(){const seen=new Set(),out=[];[...DB.items.food].sort((a,b)=>b.created-a.created).forEach(e=>{if(seen.has(e.fid))return;seen.add(e.fid);const f=findFood(e.fid)||{id:e.fid,name:e.name,serv:e.serv,n:e.n};out.push(f)});return out.slice(0,20)}
+function foodResults(){
+  const q=PICK.q.toLowerCase().trim();let list;
+  if(q){const w=q.split(/\s+/);list=allFoods().filter(f=>w.every(x=>(f.name+' '+f.cat).toLowerCase().includes(x)))}
+  else if(PICK.cat==='My foods')list=allFoods().filter(f=>f.mine);
+  else if(PICK.cat)list=allFoods().filter(f=>f.cat===PICK.cat);
+  else list=recentFoods();
+  if(!list.length)return `<div class="empty" style="padding:20px"><p>${q?'Nothing found. Create it as your own food.':PICK.cat==='My foods'?'Foods you create show up here.':'Foods you log show up here. Pick a category above to start.'}</p></div>`;
+  return list.slice(0,80).map(f=>`<div class="card click frow" data-fpick="${f.id}"><div style="flex:1;min-width:0"><b style="font-weight:600">${esc(f.name)}</b><div class="meta">${esc(f.serv)} · P ${f.n.p} g · C ${f.n.c} g · F ${f.n.f} g</div></div><button class="btn sm ghost" data-act="myFoodEdit" data-id="${f.id}">Edit</button><div class="kc">${f.n.kcal}<span class="meta"> kcal</span></div></div>`).join('');
+}
+function foodPicker(meal,keep){
+  PICK.meal=meal||PICK.meal;if(!keep)PICK.q=''
+  const cats=[['','Recent'],['My foods','My foods'],...FOOD_CATS.map(c=>[c,c])];
+  openSheet(`<h2 style="margin-bottom:12px">Add to ${PICK.meal}</h2>
+  <input class="search" id="foodQ" placeholder="Search dal, paneer, dosa, banana…" autocomplete="off" value="${esc(PICK.q)}">
+  <div class="tabs" id="foodCats">${cats.map(([v,l])=>`<button class="${PICK.cat===v&&!PICK.q?'on':''}" data-fcat="${esc(v)}">${l}</button>`).join('')}</div>
+  <div class="list" id="foodRes">${foodResults()}</div>
+  <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn sm" data-act="myFoodNew">+ Create a food</button><button class="btn pri" data-act="close">Done</button></div>`);
+}
+function qtyPrev(qq){const q=qq!==undefined?qq:(+($('#fq')||{}).value||0);return NUT.map(([k,l,u])=>`<div class="nrow"><span>${l}</span><b>${r1(QTY.food.n[k]*q,k)} ${u}</b></div>`).join('')}
+function qtySheet(food,entry){
+  QTY={food,entry:entry?entry.id:null};const q=entry?entry.q:1,meal=entry?entry.meal:PICK.meal;
+  openSheet(`<h2 style="margin-bottom:4px">${esc(food.name)}</h2><p class="meta" style="margin:0 0 14px">1 serving = ${esc(food.serv)}</p>
+  <div class="grid2" style="grid-template-columns:1fr 1fr;gap:0 12px">
+   <div class="field"><label for="fq">Servings</label><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-act="fqStep" data-d="-0.5" aria-label="Less">−</button><input id="fq" type="number" min="0.25" step="0.25" inputmode="decimal" value="${q}" style="text-align:center"><button class="btn sm" data-act="fqStep" data-d="0.5" aria-label="More">+</button></div></div>
+   <div class="field"><label for="fmeal">Meal</label><select id="fmeal">${MEALS.map(m=>`<option ${m===meal?'selected':''}>${m}</option>`).join('')}</select></div>
+  </div>
+  <div class="card" id="fqPrev" style="margin-bottom:14px">${qtyPrev(q)}</div>
+  <div class="row" style="justify-content:space-between"><div>${entry?`<button class="btn ghost danger" data-act="foodDel">Delete</button>`:`<button class="btn ghost" data-act="foodBack">‹ Back</button>`}</div><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="foodSave">${entry?'Save':'Add'}</button></div></div>`);
+}
+function myFoodSheet(f,ctx){
+  FCTX=ctx||'picker';
+  const isBase=f&&BASE_IDS.has(f.id),orig=isBase?FOODS.find(x=>x.id===f.id):null;
+  f=f||{name:FCTX==='picker'?PICK.q:FL.q,serv:'1 serving',cat:'My foods',n:{}};
+  openSheet(`<h2 style="margin-bottom:6px">${f.id?'Edit food':'Add a dish'}</h2>
+  <p class="meta" style="margin:0 0 14px">${isBase?(f.edited?'You’ve changed this from the built-in values.':'Change anything and your version will be remembered.'):(f.id?'One of your own foods.':'It will be saved to your food list for next time.')}</p>
+  <div class="field"><label for="mf_name">Name</label><input id="mf_name" value="${esc(f.name)}" placeholder="Mom’s rajma"></div>
+  <div class="grid2" style="grid-template-columns:1fr 1fr;gap:0 12px">
+   <div class="field"><label for="mf_serv">One serving is</label><input id="mf_serv" value="${esc(f.serv)}" placeholder="1 katori (150 g)"></div>
+   <div class="field"><label for="mf_cat">Group</label><select id="mf_cat">${FOOD_CAT_OPTS().map(c=>`<option ${c===(f.cat||'My foods')?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+  </div>
+  <p class="meta" style="margin:0 0 10px">Nutrition for one serving. Leave a box empty if you don’t know it.</p>
+  <div class="grid2" style="grid-template-columns:1fr 1fr;gap:0 12px">${NUT.map(([k,l,u])=>`<div class="field"><label for="mf_${k}">${l} (${u})</label><input id="mf_${k}" type="number" min="0" step="any" inputmode="decimal" value="${f.n[k]??''}"></div>`).join('')}</div>
+  <div class="err" id="ferr"></div>
+  <div class="row" style="justify-content:space-between"><div>${isBase?(f.edited?`<button class="btn ghost" data-act="myFoodDel" data-id="${f.id}">Restore original</button>`:''):(f.id?`<button class="btn ghost danger" data-act="myFoodDel" data-id="${f.id}">Delete</button>`:'')}</div><div class="row"><button class="btn" data-act="mfCancel">Cancel</button><button class="btn pri" data-act="myFoodSave" data-id="${f.id||''}">Save</button></div></div>`);
+}
+function foodListResults(){
+  const q=FL.q.toLowerCase().trim();let list=allFoods();
+  if(q){const w=q.split(/\s+/);list=list.filter(f=>w.every(x=>(f.name+' '+f.cat).toLowerCase().includes(x)))}
+  else if(FL.cat==='Mine')list=list.filter(f=>f.mine);
+  else if(FL.cat==='Edited')list=list.filter(f=>f.edited);
+  else if(FL.cat!=='All')list=list.filter(f=>f.cat===FL.cat);
+  if(!list.length)return `<div class="empty"><div class="big">🍽️</div><p>${q?'Not in your list yet. Add it as a new dish.':FL.cat==='Mine'?'Dishes you add show up here.':'Nothing here yet.'}</p></div>`;
+  return list.map(f=>`<div class="card click frow" data-fedit="${f.id}"><div style="flex:1;min-width:0"><b style="font-weight:600">${esc(f.name)}</b> ${f.mine?'<span class="chip">Mine</span>':f.edited?'<span class="chip">Edited</span>':''}<div class="meta">${esc(f.serv)} · ${esc(f.cat)} · P ${f.n.p} g · fibre ${f.n.fb} g · iron ${f.n.fe} mg</div></div><div class="kc">${f.n.kcal}<span class="meta"> kcal</span></div></div>`).join('');
+}
+function foodListView(){
+  const cats=[['All','All'],['Mine','My dishes'],['Edited','Edited'],...FOOD_CAT_OPTS().map(c=>[c,c])];
+  const nMine=DB.items.myfoods.filter(x=>!BASE_IDS.has(x.id)).length;
+  return `<div class="top"><div><button class="btn ghost sm" data-go="food" style="padding-left:0">‹ Food & macros</button><h1>📖 Food list</h1><p class="sub">${allFoods().length} dishes · ${nMine} added by you. Tap any dish to change it.</p></div><button class="btn pri" data-act="flNew">+ Add a dish</button></div>
+  <input class="search" id="flQ" placeholder="Search your food list" value="${esc(FL.q)}" autocomplete="off">
+  <div class="tabs" id="flCats">${cats.map(([v,l])=>`<button class="${FL.cat===v&&!FL.q?'on':''}" data-flcat="${esc(v)}">${esc(l)}</button>`).join('')}</div>
+  <div class="list" id="flRes">${foodListResults()}</div>`;
+}
+function goalSheet(){
+  const g=goals();
+  openSheet(`<h2 style="margin-bottom:6px">Daily goals</h2><p class="meta" style="margin:0 0 14px">Set targets that suit you. Your doctor or a dietitian can help pick the right numbers.</p>
+  <div class="grid2" style="grid-template-columns:1fr 1fr;gap:0 12px">${NUT.map(([k,l,u])=>`<div class="field"><label for="g_${k}">${l} (${u})</label><input id="g_${k}" type="number" min="0" step="any" inputmode="decimal" value="${g[k]}"></div>`).join('')}</div>
+  <div class="row" style="justify-content:space-between"><button class="btn ghost" data-act="goalReset">Reset to defaults</button><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="goalSave">Save</button></div></div>`);
+}
+function foodClick(e){
+  const flc=e.target.closest('[data-flcat]');if(flc){FL.cat=flc.dataset.flcat;FL.q='';const qi=$('#flQ');if(qi)qi.value='';document.querySelectorAll('#flCats button').forEach(b=>b.classList.toggle('on',b===flc));$('#flRes').innerHTML=foodListResults();return true}
+  const fed=e.target.closest('[data-fedit]');if(fed){const f=findFood(fed.dataset.fedit);if(f)myFoodSheet(f,'list');return true}
+  const fc=e.target.closest('[data-fcat]');if(fc){PICK.cat=fc.dataset.fcat;PICK.q='';const qi=$('#foodQ');if(qi)qi.value='';document.querySelectorAll('#foodCats button').forEach(b=>b.classList.toggle('on',b===fc));$('#foodRes').innerHTML=foodResults();return true}
+  const fp=e.target.closest('[data-fpick]');if(fp&&!e.target.closest('[data-act]')){const f=findFood(fp.dataset.fpick)||recentFoods().find(x=>x.id===fp.dataset.fpick);if(f)qtySheet(f);return true}
+  const fe=e.target.closest('[data-fent]');if(fe){const en=DB.items.food.find(x=>x.id===fe.dataset.fent);if(en)qtySheet({id:en.fid,name:en.name,serv:en.serv,n:en.n},en);return true}
+  const a=e.target.closest('[data-act]');if(!a)return false;const id=a.dataset.id;
+  switch(a.dataset.act){
+   case'foodAdd':foodPicker(a.dataset.meal);return true;
+   case'foodToday':foodDate=today();render();return true;
+   case'foodGoals':goalSheet();return true;
+   case'foodBack':foodPicker(null,true);return true;
+   case'fqStep':{const i=$('#fq');i.value=Math.max(0.25,Math.round(((+i.value||0)+ +a.dataset.d)*4)/4);$('#fqPrev').innerHTML=qtyPrev();return true}
+   case'foodSave':{const q=+$('#fq').value,meal=$('#fmeal').value;if(!(q>0)){toast('Enter how many servings');return true}
+     if(QTY.entry){const en=DB.items.food.find(x=>x.id===QTY.entry);en.q=q;en.meal=meal;save();closeSheet();render();toast('Saved')}
+     else{const f=QTY.food;DB.items.food.push({id:uid(),created:Date.now(),date:foodDate,meal,fid:f.id,name:f.name,serv:f.serv,q,n:{...f.n}});PICK.meal=meal;save();render();foodPicker(meal,true);toast('Added to '+meal)}
+     return true}
+   case'foodDel':DB.items.food=DB.items.food.filter(x=>x.id!==QTY.entry);save();closeSheet();render();toast('Removed');return true;
+   case'foodRepeat':{const m=a.dataset.meal,yd=addDays(foodDate,-1);DB.items.food.filter(x=>x.date===yd&&x.meal===m).forEach(x=>DB.items.food.push({...x,id:uid(),created:Date.now(),date:foodDate,n:{...x.n}}));save();render();toast(m+' copied from yesterday');return true}
+   case'myFoodNew':myFoodSheet(null,'picker');return true;
+   case'myFoodEdit':myFoodSheet(findFood(id),'picker');return true;
+   case'flNew':myFoodSheet(null,'list');return true;
+   case'mfCancel':if(FCTX==='list')closeSheet();else foodPicker(null,true);return true;
+   case'myFoodSave':{const name=$('#mf_name').value.trim();if(!name){$('#ferr').textContent='Give your food a name.';return true}
+     const n={};NK.forEach(k=>n[k]=Math.max(0,+$('#mf_'+k).value||0));const serv=$('#mf_serv').value.trim()||'1 serving',cat=$('#mf_cat').value;
+     let f=id&&DB.items.myfoods.find(x=>x.id===id),isNew=!id;
+     if(f)Object.assign(f,{name,serv,cat,n});
+     else{f={id:id||'my_'+uid(),created:Date.now(),name,serv,cat,n};DB.items.myfoods.push(f)}
+     save();
+     if(FCTX==='list'){closeSheet();render();toast(isNew?'Added to your food list':'Saved. Your version will be used from now on.')}
+     else if(isNew){qtySheet(findFood(f.id));toast('Saved to your food list')}
+     else{foodPicker(null,true);toast('Saved')}
+     return true}
+   case'myFoodDel':{const base=BASE_IDS.has(id);if(!confirm(base?'Go back to the built-in values for this dish?':'Delete this dish from your list? Meals you already logged stay as they are.'))return true;
+     DB.items.myfoods=DB.items.myfoods.filter(x=>x.id!==id);save();
+     if(FCTX==='list'){closeSheet();render()}else foodPicker(null,true);toast(base?'Restored':'Deleted');return true}
+   case'goalSave':{const g={};NK.forEach(k=>{const v=+$('#g_'+k).value;g[k]=v>0?v:GOAL_DEF[k]});DB.settings.foodGoals=g;save();closeSheet();render();toast('Goals saved');return true}
+   case'goalReset':DB.settings.foodGoals=null;save();closeSheet();render();toast('Goals reset');return true;
+  }
+  return false;
+}
+function foodInput(e){
+  if(e.target.id==='flQ'){FL.q=e.target.value;document.querySelectorAll('#flCats button').forEach(b=>b.classList.toggle('on',!FL.q&&b.dataset.flcat===FL.cat));$('#flRes').innerHTML=foodListResults();return true}
+  if(e.target.id==='foodQ'){PICK.q=e.target.value;document.querySelectorAll('#foodCats button').forEach(b=>b.classList.toggle('on',!PICK.q&&b.dataset.fcat===PICK.cat));$('#foodRes').innerHTML=foodResults();return true}
+  if(e.target.id==='fq'){$('#fqPrev').innerHTML=qtyPrev();return true}
+  return false;
+}
+
+/* ============ Weight ============ */
+let wRange='3M';
+const kg=v=>(Math.round(v*10)/10).toFixed(1);
+const wSorted=()=>[...DB.items.weight].sort((a,b)=>a.date.localeCompare(b.date));
+function wChange(d){if(Math.abs(d)<0.05)return'no change';return (d>0?'+':'−')+kg(Math.abs(d))+' kg'}
+function weightChart(pts,goal){
+  const W=Math.round(Math.min(720,Math.max(300,(($('#view')||{}).clientWidth||600)-70))),H=230,L=46,R=16,T=16,B=30;
+  const xs=pts.map(p=>new Date(p.date+'T00:00:00').getTime());
+  let x0=xs[0],x1=xs[xs.length-1];if(x1===x0){x0-=3*864e5;x1+=3*864e5}
+  const vals=pts.map(p=>p.kg);if(goal)vals.push(goal);
+  let y0=Math.min(...vals),y1=Math.max(...vals);const pad=Math.max(0.6,(y1-y0)*0.12);y0-=pad;y1+=pad;
+  const X=t=>L+(t-x0)/(x1-x0)*(W-L-R),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
+  let g='';for(let i=0;i<=3;i++){const v=y0+(y1-y0)*i/3,y=Y(v).toFixed(1);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="1"/><text x="${L-8}" y="${+y+4}" text-anchor="end" font-size="12" fill="var(--muted)">${kg(v)}</text>`}
+  const line=pts.map((p,i)=>`${i?'L':'M'}${X(xs[i]).toFixed(1)},${Y(p.kg).toFixed(1)}`).join(' ');
+  const area=pts.length>1?`<path d="${line} L${X(xs[xs.length-1]).toFixed(1)},${H-B} L${X(xs[0]).toFixed(1)},${H-B} Z" fill="var(--accent)" opacity=".1"/>`:'';
+  const gl=goal?`<line x1="${L}" x2="${W-R}" y1="${Y(goal).toFixed(1)}" y2="${Y(goal).toFixed(1)}" stroke="var(--deep)" stroke-width="1.5" stroke-dasharray="5 5"/><text x="${W-R}" y="${(Y(goal)-6).toFixed(1)}" text-anchor="end" font-size="12" fill="var(--deep)">Goal ${kg(goal)}</text>`:'';
+  const dots=pts.length<=45?pts.map((p,i)=>`<circle cx="${X(xs[i]).toFixed(1)}" cy="${Y(p.kg).toFixed(1)}" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"><title>${fmt(p.date)}: ${kg(p.kg)} kg</title></circle>`).join(''):'';
+  const sd=t=>{const d=new Date(t);return d.getDate()+' '+MON[d.getMonth()]};
+  const xl=`<text x="${L}" y="${H-8}" font-size="12" fill="var(--muted)">${sd(xs[0])}</text>${pts.length>1?`<text x="${W-R}" y="${H-8}" text-anchor="end" font-size="12" fill="var(--muted)">${sd(xs[xs.length-1])}</text>`:''}`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Weight chart">${g}${area}${gl}<path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${dots}${xl}</svg>`;
+}
+function weightView(){
+  const A=wSorted(),goal=+DB.settings.weightGoal||0;
+  const head=`<div class="top"><div><h1>⚖️ Weight</h1><p class="sub">A gentle record over time.</p></div><div class="row"><button class="btn sm" data-act="wGoal">${goal?'Goal: '+kg(goal)+' kg':'Set a goal'}</button><button class="btn pri" data-act="wNew">Log weight</button></div></div>`;
+  if(!A.length)return head+`<div class="empty"><div class="big">⚖️</div><p>Log your weight to start seeing your trend.</p></div>`;
+  const last=A[A.length-1],first=A[0];
+  const wk=[...A].reverse().find(x=>x.date<=addDays(last.date,-7)),mo=[...A].reverse().find(x=>x.date<=addDays(last.date,-30));
+  const st=(v,l)=>`<div class="card"><div class="stat" style="font-size:calc(1.5rem*var(--head-scale))">${v}</div><div class="meta">${l}</div></div>`;
+  const days={'1M':30,'3M':91,'6M':182,'1Y':365}[wRange];
+  let pts=days?A.filter(x=>x.date>=addDays(today(),-days)):A;if(!pts.length)pts=[last];
+  return head+`<div class="card" style="margin-bottom:12px"><div class="meta">Latest · ${fmt(last.date)}</div><div class="stat">${kg(last.kg)} kg</div>${goal?`<div class="meta">${Math.abs(last.kg-goal)<0.05?'You’re at your goal 🌸':kg(Math.abs(last.kg-goal))+' kg '+(last.kg>goal?'above':'below')+' your goal'}</div>`:''}</div>
+  <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:12px">${wk?st(wChange(last.kg-wk.kg),'in the last week'):''}${mo?st(wChange(last.kg-mo.kg),'in the last month'):''}${A.length>1?st(wChange(last.kg-first.kg),'since '+fmt(first.date)):''}</div>
+  <div class="card"><div class="tabs" style="margin-bottom:6px">${['1M','3M','6M','1Y','All'].map(r=>`<button class="${wRange===r?'on':''}" data-wr="${r}">${r}</button>`).join('')}</div>${weightChart(pts,goal)}</div>
+  <h3 class="sec">All entries</h3><div class="list">${[...A].reverse().map((x,i,arr)=>{const prev=arr[i+1];return `<div class="card click frow" data-wedit="${x.id}"><div style="flex:1"><b style="font-weight:600">${fmt(x.date)}</b>${x.note?`<div class="meta">${esc(x.note)}</div>`:''}</div>${prev?`<span class="meta">${wChange(x.kg-prev.kg)}</span>`:''}<div class="kc">${kg(x.kg)} kg</div></div>`}).join('')}</div>`;
+}
+function weightSheet(x){
+  const last=wSorted().pop();
+  openSheet(`<h2 style="margin-bottom:14px">${x?'Edit entry':'Log weight'}</h2>
+  <div class="grid2" style="grid-template-columns:1fr 1fr;gap:0 12px">
+   <div class="field"><label for="w_kg">Weight (kg)</label><input id="w_kg" type="number" min="20" max="300" step="0.1" inputmode="decimal" value="${x?x.kg:(last?last.kg:'')}"></div>
+   <div class="field"><label for="w_d">Date</label><input id="w_d" type="date" value="${x?x.date:today()}" max="${today()}"></div>
+  </div>
+  <div class="field"><label for="w_n">Note (optional)</label><input id="w_n" value="${esc(x?x.note||'':'')}" placeholder="Morning, before breakfast"></div>
+  <div class="err" id="ferr"></div>
+  <div class="row" style="justify-content:space-between"><div>${x?`<button class="btn ghost danger" data-act="wDel" data-id="${x.id}">Delete</button>`:''}</div><div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="wSave" data-id="${x?x.id:''}">Save</button></div></div>`);
+}
+function homeWeightTile(){
+  const A=wSorted();if(!A.length)return'';const last=A[A.length-1],wk=[...A].reverse().find(x=>x.date<=addDays(last.date,-7));
+  return `<a href="#weight" class="card tile" style="text-decoration:none;color:inherit"><h3>⚖️ Weight</h3><div class="stat">${kg(last.kg)} kg</div><div class="meta">${fmt(last.date)}${wk?' · '+wChange(last.kg-wk.kg)+' this week':''}</div></a>`;
+}
+function weightClick(e){
+  const wr=e.target.closest('[data-wr]');if(wr){wRange=wr.dataset.wr;render();return true}
+  const we=e.target.closest('[data-wedit]');if(we){weightSheet(DB.items.weight.find(x=>x.id===we.dataset.wedit));return true}
+  const a=e.target.closest('[data-act]');if(!a)return false;const id=a.dataset.id;
+  switch(a.dataset.act){
+   case'wNew':weightSheet();return true;
+   case'wSave':{const v=+$('#w_kg').value,d=$('#w_d').value||today(),note=$('#w_n').value.trim();
+     if(!(v>=20&&v<=300)){$('#ferr').textContent='Enter your weight in kg.';return true}
+     if(d>today()){$('#ferr').textContent='Pick today or an earlier date.';return true}
+     const same=DB.items.weight.find(x=>x.date===d&&x.id!==id);
+     if(same&&!confirm('You already have '+kg(same.kg)+' kg on '+fmt(d)+'. Replace it?'))return true;
+     if(same)DB.items.weight=DB.items.weight.filter(x=>x!==same);
+     if(id){Object.assign(DB.items.weight.find(x=>x.id===id),{kg:Math.round(v*10)/10,date:d,note})}
+     else DB.items.weight.push({id:uid(),created:Date.now(),kg:Math.round(v*10)/10,date:d,note});
+     save();closeSheet();render();toast('Weight saved');return true}
+   case'wDel':if(confirm('Delete this entry?')){DB.items.weight=DB.items.weight.filter(x=>x.id!==id);save();closeSheet();render()}return true;
+   case'wGoal':openSheet(`<h2 style="margin-bottom:14px">Goal weight</h2><div class="field"><label for="w_g">Goal (kg)</label><input id="w_g" type="number" min="20" max="300" step="0.1" inputmode="decimal" value="${DB.settings.weightGoal||''}" placeholder="Leave empty for no goal"></div><div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="wGoalSave">Save</button></div>`);return true;
+   case'wGoalSave':{const v=+$('#w_g').value;DB.settings.weightGoal=v>=20&&v<=300?Math.round(v*10)/10:null;save();closeSheet();render();toast(DB.settings.weightGoal?'Goal saved':'Goal removed');return true}
+  }
+  return false;
+}
+
 /* ============ Render ============ */
 function render(){
   const r=route();drawNav();
-  const v={home:homeView,more:moreView,todo:todoView,mala:()=>malaSel?malaCounter():malaList(),letters:lettersView,review:reviewView,find:findView,prefs:prefsView}[r];
+  const v={home:homeView,more:moreView,todo:todoView,mala:()=>malaSel?malaCounter():malaList(),food:foodView,foodlist:foodListView,weight:weightView,letters:lettersView,review:reviewView,find:findView,prefs:prefsView}[r];
   $('#view').innerHTML=v?v():(S[r]?listView(r):homeView());
   keepAwake(r==='mala'&&!!malaSel);
   if(r==='find'){const f=$('#findIn');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
@@ -627,6 +1093,7 @@ function render(){
 window.addEventListener('hashchange',()=>{if(route()!=='mala'){malaSel=null;AUTO=null}joyPick=null;closeSheet();render();window.scrollTo(0,0)});
 
 document.addEventListener('input',e=>{
+  if(foodInput(e))return;
   if(e.target.id==='a_sec'||e.target.id==='a_mpm'){const m=findM(malaSel),v=+e.target.value;if(m&&v>0){if(e.target.id==='a_sec')$('#a_mpm').value=Math.round(v*m.per/60*100)/100;else $('#a_sec').value=Math.round(v*60/m.per*100)/100}}
   if(e.target.id==='findIn'){findQ=e.target.value;const pos=e.target.selectionStart;render();const f=$('#findIn');f.setSelectionRange(pos,pos)}
   if(e.target.dataset.q){tabState[e.target.dataset.q+'_q']=e.target.value;const k=e.target.dataset.q,pos=e.target.selectionStart;render();const f=document.querySelector(`[data-q="${k}"]`);if(f){f.focus();f.setSelectionRange(pos,pos)}}
@@ -646,10 +1113,11 @@ function backupText(){return JSON.stringify({app:'my-little-world',version:1,exp
 document.addEventListener('click',async e=>{
   const st=e.target.closest('.rate button');if(st){const w=st.parentElement,n=+st.dataset.star,v=+w.dataset.v===n?0:n;w.dataset.v=v;w.querySelectorAll('button').forEach(b=>b.classList.toggle('on',+b.dataset.star<=v));return}
   if(e.target.closest('[data-stop]'))return;
+  if(foodClick(e)||weightClick(e))return;
   const go=e.target.closest('[data-go]');if(go){location.hash=go.dataset.go;return}
   const tb=e.target.closest('[data-tab]');if(tb){tabState[tb.dataset.tab]=tb.dataset.v;render();return}
   const tp=e.target.closest('[data-theme-pick]');if(tp){DB.settings.theme=tp.dataset.themePick;save();applyTheme();render();return}
-  const dn=e.target.closest('[data-dn]');if(dn&&!dn.disabled){const n=+dn.dataset.dn;if(route()==='todo')todoDate=addDays(todoDate,n);else{const nd=addDays(malaDate,n);if(nd<=today())malaDate=nd}render();return}
+  const dn=e.target.closest('[data-dn]');if(dn&&!dn.disabled){const n=+dn.dataset.dn;if(route()==='todo')todoDate=addDays(todoDate,n);else if(route()==='food'){const nd=addDays(foodDate,n);if(nd<=today())foodDate=nd}else{const nd=addDays(malaDate,n);if(nd<=today())malaDate=nd}render();return}
   const hit=e.target.closest('[data-hit]');if(hit){const k=hit.dataset.hit,id=hit.dataset.id;if(k==='mala'){malaSel=id;location.hash='mala'}else if(k==='todo'){const t=DB.items.todo.find(i=>i.id===id);todoDate=t.date;location.hash='todo'}else{location.hash=k;setTimeout(()=>formSheet(k,DB.items[k].find(i=>i.id===id)),30)}return}
   const op=e.target.closest('[data-open]');if(op){AUTO=null;malaSel=op.dataset.open;showText=false;render();window.scrollTo(0,0);return}
   const ed=e.target.closest('[data-edit]');if(ed&&!e.target.closest('[data-act]')){const k=ed.dataset.edit;formSheet(k,DB.items[k].find(i=>i.id===ed.dataset.id));return}
@@ -673,8 +1141,8 @@ document.addEventListener('click',async e=>{
    case'delTodo':DB.items.todo=DB.items.todo.filter(i=>i.id!==id);save();render();break;
    case'moveTodo':{const t=DB.items.todo.find(i=>i.id===id);t.date=today();save();render();break}
    case'todoToday':todoDate=today();render();break;
-   case'pickDate':{const cur=route()==='todo'?todoDate:malaDate;openSheet(`<h2 style="margin-bottom:14px">Go to a date</h2>${fieldHTML({k:'jd',l:'Date',t:'date'},cur)}<div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="jumpDate">Go</button></div>`);break}
-   case'jumpDate':{const v=$('#f_jd').value;if(v){if(route()==='todo')todoDate=v;else malaDate=v>today()?today():v}closeSheet();render();break}
+   case'pickDate':{const cur=route()==='todo'?todoDate:route()==='food'?foodDate:malaDate;openSheet(`<h2 style="margin-bottom:14px">Go to a date</h2>${fieldHTML({k:'jd',l:'Date',t:'date'},cur)}<div class="row" style="justify-content:flex-end"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="jumpDate">Go</button></div>`);break}
+   case'jumpDate':{const v=$('#f_jd').value;if(v){if(route()==='todo')todoDate=v;else if(route()==='food')foodDate=v>today()?today():v;else malaDate=v>today()?today():v}closeSheet();render();break}
    case'malaBack':AUTO=null;malaSel=null;render();break;
    case'autoStart':autoStart();break;
    case'autoPause':autoPause();break;
